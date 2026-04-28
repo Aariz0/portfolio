@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Perfect Reptile</title>
+
+<style>
+  body {
+    margin: 0;
+    background: black;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+  }
+
+  #box {
+    width: 800px;
+    height: 500px;
+    border: 2px solid white;
+  }
+
+  canvas {
+    display: block;
+  }
+</style>
+</head>
+
+<body>
+
+<div id="box">
+  <canvas id="canvas"></canvas>
+</div>
+
+<script>
+const canvas = document.getElementById("canvas");
+const box = document.getElementById("box");
+const ctx = canvas.getContext("2d");
+
+canvas.width = box.clientWidth;
+canvas.height = box.clientHeight;
+
+// Mouse
+let mouse = { x: canvas.width/2, y: canvas.height/2 };
+
+box.addEventListener("mousemove", (e) => {
+  const rect = canvas.getBoundingClientRect();
+  mouse.x = e.clientX - rect.left;
+  mouse.y = e.clientY - rect.top;
+});
+
+// Reptile
+const segments = [];
+const total = 60;
+const spacing = 6;
+
+for (let i = 0; i < total; i++) {
+  segments.push({ x: canvas.width/2, y: canvas.height/2 });
+}
+
+function animate() {
+  ctx.fillStyle = "black";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  let head = segments[0];
+
+  let dx = mouse.x - head.x;
+  let dy = mouse.y - head.y;
+  let dist = Math.sqrt(dx*dx + dy*dy);
+
+  // 👉 HARD DEAD ZONE (main fix)
+  if (dist > 5) {
+
+    let targetX = mouse.x;
+    let targetY = mouse.y;
+
+    // Distance maintain
+    if (dist < 80) {
+      targetX = head.x - dx;
+      targetY = head.y - dy;
+    }
+
+    // 👉 SNAP when close (no shaking)
+    if (Math.abs(targetX - head.x) < 0.5 && Math.abs(targetY - head.y) < 0.5) {
+      head.x = targetX;
+      head.y = targetY;
+    } else {
+      // Smooth move
+      head.x += (targetX - head.x) * 0.1;
+      head.y += (targetY - head.y) * 0.1;
+    }
+  }
+
+  // Keep inside box
+  head.x = Math.max(10, Math.min(canvas.width - 10, head.x));
+  head.y = Math.max(10, Math.min(canvas.height - 10, head.y));
+
+  // Body follow (fixed spacing)
+  for (let i = 1; i < segments.length; i++) {
+    let prev = segments[i-1];
+    let curr = segments[i];
+
+    let dx = prev.x - curr.x;
+    let dy = prev.y - curr.y;
+    let angle = Math.atan2(dy, dx);
+
+    curr.x = prev.x - Math.cos(angle) * spacing;
+    curr.y = prev.y - Math.sin(angle) * spacing;
+  }
+
+  // Draw spine
+  ctx.strokeStyle = "white";
+  ctx.lineWidth = 1;
+
+  for (let i = 0; i < segments.length - 1; i++) {
+    ctx.beginPath();
+    ctx.moveTo(segments[i].x, segments[i].y);
+    ctx.lineTo(segments[i+1].x, segments[i+1].y);
+    ctx.stroke();
+  }
+
+  // Draw ribs
+  for (let i = 5; i < segments.length - 5; i++) {
+    let p1 = segments[i-1];
+    let p2 = segments[i+1];
+
+    let angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+    let size = 8 * (1 - i / segments.length);
+
+    let px = Math.cos(angle + Math.PI/2) * size;
+    let py = Math.sin(angle + Math.PI/2) * size;
+
+    ctx.beginPath();
+    ctx.moveTo(segments[i].x - px, segments[i].y - py);
+    ctx.lineTo(segments[i].x + px, segments[i].y + py);
+    ctx.stroke();
+  }
+
+  // Head
+  ctx.beginPath();
+  ctx.arc(head.x, head.y, 4, 0, Math.PI * 2);
+  ctx.fillStyle = "white";
+  ctx.fill();
+
+  requestAnimationFrame(animate);
+}
+
+animate();
+</script>
+
+</body>
+</html>
